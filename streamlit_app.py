@@ -3,6 +3,7 @@ from pathlib import Path
 import base64
 import hashlib
 import io
+import json
 import os
 import threading
 import time
@@ -19,6 +20,7 @@ st.markdown("<style>" + Path("assets/style.css").read_text() + "</style>", unsaf
 
 REPO = "https://github.com/tushar-sharma001/surfacecheck-visual-inspection"
 DATASET = "https://www.vicos.si/resources/kolektorsdd2/"
+PUBLISHED_EVALUATION = json.loads(Path("docs/evaluation.json").read_text())
 
 
 @st.cache_resource(show_spinner="Preparing the inspection workspace…")
@@ -70,7 +72,7 @@ st.title("Inspection workspace")
 st.write("Examine a surface. Understand the signal. Keep a human in the loop.")
 
 if engine.mode == "demo":
-    st.info("Explore the workflow. Real-model evaluation is not yet measured. Demonstration results are clearly labeled.")
+    st.info("Demonstration mode is active. The published model has measured test results in Model & dataset. Connect its release settings to enable trained inference.")
 elif not engine.ready:
     st.error("Model startup failed. Check artifact settings in the host configuration.")
 else:
@@ -207,9 +209,14 @@ with model_tab:
             st.dataframe([{"Metric": key, "Value": value} for key, value in engine.meta["test_metrics"].items()], hide_index=True)
             st.caption(f'Official test split · {engine.meta["test_count"]} images · related training groups excluded')
         else:
-            st.subheader("Not yet measured")
-            st.write("Training and evaluation results load from the configured model artifact. Until then, no accuracy or F1 claims are made.")
+            st.subheader("Published model results")
+            measured = PUBLISHED_EVALUATION["model"]
+            st.dataframe([{"Metric": label, "Value": f"{measured[key] * 100:.2f}%"} for key, label in
+                          (("accuracy", "Accuracy"), ("precision", "Defect precision"),
+                           ("recall", "Defect recall"), ("f1", "Defect F1"))], hide_index=True)
+            st.caption("1,004 official test images · published model v1 · training on Colab free CPU")
         st.link_button("Read the model card", REPO + "/blob/feat/surfacecheck/MODEL_CARD.md")
+    st.warning("On the held-out test set, model v1 missed 21 defects and raised 72 false alarms. Defect precision was 55.28%. Grad-CAM is coarse evidence, not a defect boundary.")
     st.divider()
     st.subheader("Before relying on a result")
     st.write("This is an educational inspection aid, not a release gate. A model trained on KolektorSDD2 surfaces does not generalize to arbitrary manufactured parts. Lighting, pose, camera, and background shifts can cause missed defects or false alarms. The synthetic flange only demonstrates the interface.")

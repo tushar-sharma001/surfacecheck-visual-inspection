@@ -4,7 +4,7 @@ A Streamlit workspace for visual defect inspection of manufactured surfaces. Upl
 
 The app is deliberately explicit about what ran. Its synthetic walkthrough does not produce a model prediction. Real inference loads a trained TensorFlow artifact and its evaluation metadata.
 
-**Current status:** the Streamlit app and TensorFlow pipeline checks pass on GitHub Actions. Real-data training, evaluation, and public deployment are being completed. A live URL will be added after verification.
+**Current status:** trained and evaluated on Colab free CPU. The [verified model release](https://github.com/tushar-sharma001/surfacecheck-visual-inspection/releases/tag/model-v1) is published outside Git history. GitHub checks cover the app and TensorFlow pipeline. Streamlit deployment is the remaining manual step; no live URL is claimed yet.
 
 ## What is here
 
@@ -63,7 +63,7 @@ Artifacts are saved under artifacts/ and ignored by Git:
 | evaluation.json | Final model/baseline test report and predictions |
 | benchmark.json | CPU startup, latency, and memory measurements |
 
-Accuracy is not yet measured. No target accuracy is promised. The report includes precision, recall, F1, F2, confusion matrix, per-class results, image AUROC/AP, and coarse localization metrics. See [MODEL_CARD.md](MODEL_CARD.md).
+Held-out test results: **90.74% accuracy, 55.28% defect precision, 80.91% defect recall, 65.68% defect F1, and 0.9303 image AUROC** on 1,004 official test images. The model missed 21 defects and raised 72 false alarms. Baseline defect F1 was 47.93%. An always-normal rule scores 89.04% accuracy, so accuracy alone is not a useful quality claim. See [MODEL_CARD.md](MODEL_CARD.md) for per-class results, bootstrap intervals, localization limits, and the split digest.
 
 ## Run the trained model
 
@@ -88,13 +88,25 @@ Publish from the repository owner's Codespace. Do not include data, masks, uploa
 
 Deploy the repository to Streamlit Community Cloud. Use repository tushar-sharma001/surfacecheck-visual-inspection, branch feat/surfacecheck, entry point streamlit_app.py, and Python 3.11. The app uses one Streamlit service; no Vercel or Render service is required.
 
-For real inference, add MODEL_MODE, MODEL_URL, MODEL_SHA256, MODEL_METADATA_URL, and MODEL_METADATA_SHA256 in the host's Secrets settings. See [.env.example](.env.example); keep real values out of source and screenshots. Public artifact URLs are supported; integrity checks are mandatory.
+For real inference, copy [the ready-to-paste public model settings](docs/streamlit-settings.toml.example) into Streamlit Cloud's Advanced settings → Secrets. The file contains public release URLs and integrity digests, not private credentials. Keep any actual credentials outside source. The app verifies both artifact digests before loading the model.
 
 Community Cloud may sleep when idle. Initial startup and TensorFlow loading can take time. No keep-alive pings are configured. If hosted memory or startup is unreliable, keep the public walkthrough in demo mode and preserve the trained workflow in Codespaces.
 
+## Evaluation snapshot
+
+| Metric | TensorFlow | Simple baseline |
+| --- | ---: | ---: |
+| Accuracy | 90.74% | 87.45% |
+| Defect precision | 55.28% | 43.94% |
+| Defect recall | 80.91% | 52.73% |
+| Defect F1 | 65.68% | 47.93% |
+| Image AUROC | 0.9303 | 0.7979 |
+
+Fit / validation / test: 1,865 / 466 / 1,004 images, seed 42. Trained on Colab free CPU. Model weights are 0.98 MiB. Measured CPU peak memory was 645.52 MiB and median inference was 126.84 ms; hosted performance must still be checked.
+
 ## Verification
 
-GitHub Actions checks the Streamlit interaction flow, valid/invalid uploads, archive safety, model serialization, CPU inference, and app health. It captures desktop, walkthrough, and mobile screenshots from the running app. Tests never download the industrial dataset or present synthetic predictions as performance metrics.
+GitHub Actions checks the Streamlit interaction flow, valid/invalid uploads, archive safety, model serialization, CPU inference, app health, and a checksum-pinned download/load/inference check of the published trained model. The latter uses a synthetic input to verify serving behavior, not accuracy. It captures desktop, walkthrough, and mobile screenshots from the running app. Tests never download the industrial dataset or present synthetic predictions as performance metrics.
 
 ```bash
 python -m pytest tests -q

@@ -23,6 +23,7 @@ def decode_image(payload: bytes, mime_type: str) -> Image.Image:
                 check.verify()
             with Image.open(io.BytesIO(payload)) as decoded:
                 result = ImageOps.exif_transpose(decoded).convert("RGB")
+                result.info.clear()
                 result.thumbnail((1024, 1024))
                 return result
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):

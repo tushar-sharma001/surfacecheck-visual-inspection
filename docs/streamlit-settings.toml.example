@@ -1,0 +1,6 @@
+# Public model URLs and integrity digests; no private credentials.
+MODEL_MODE = "real"
+MODEL_URL = "https://github.com/tushar-sharma001/surfacecheck-visual-inspection/releases/download/model-v1/model.keras"
+MODEL_SHA256 = "f16b1e6317d43a673984635a4ed8709a9d7cfa2c22f2fa5fbf6666482efa7420"
+MODEL_METADATA_URL = "https://github.com/tushar-sharma001/surfacecheck-visual-inspection/releases/download/model-v1/metadata.json"
+MODEL_METADATA_SHA256 = "91632dec7f900a361ec569741aa04a6cced5701c094fd9156cd4a7b45cba371e"

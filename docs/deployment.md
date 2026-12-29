@@ -7,7 +7,7 @@ Use Streamlit Community Cloud's free service, linked to the owner's GitHub repos
 3. Create an app from tushar-sharma001/surfacecheck-visual-inspection.
 4. Select feat/surfacecheck and streamlit_app.py.
 5. In Advanced settings, select Python 3.11.
-6. Add model configuration through Secrets after a measured artifact exists.
+6. Paste docs/streamlit-settings.toml.example into Advanced settings → Secrets. These are the verified model-v1 public URLs and digests.
 7. Deploy and open the returned live URL.
 8. Check the sidebar model readiness, run the walkthrough, upload a valid image, and verify /_stcore/health.
 

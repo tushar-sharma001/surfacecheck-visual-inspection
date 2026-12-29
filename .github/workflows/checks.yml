@@ -61,3 +61,12 @@ jobs:
           TF_NUM_INTRAOP_THREADS: "1"
           TF_NUM_INTEROP_THREADS: "1"
           OMP_NUM_THREADS: "1"
+
+      - name: Verify published model download and trained inference
+        run: python -m pytest tests/test_release.py -q
+        env:
+          SURFACECHECK_RELEASE_TEST: "1"
+          TF_CPP_MIN_LOG_LEVEL: "2"
+          TF_NUM_INTRAOP_THREADS: "1"
+          TF_NUM_INTEROP_THREADS: "1"
+          OMP_NUM_THREADS: "1"
