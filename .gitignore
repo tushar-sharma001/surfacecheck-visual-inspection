@@ -1,0 +1,33 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!**/.env.example
+kaggle.json
+*.pem
+# Data and generated artifacts
+data/
+artifacts/
+models/
+uploads/
+reports/
+*.keras
+*.h5
+*.tflite
+*.npz
+*.tar.gz
+*.zip
+# Build / caches
+node_modules/
+.next/
+out/
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+.vercel/
+playwright-report/
+test-results/
+.DS_Store
+
+.streamlit/secrets.toml

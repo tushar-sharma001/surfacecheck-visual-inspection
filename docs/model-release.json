@@ -1,0 +1,23 @@
+{
+  "tag": "model-v1",
+  "url": "https://github.com/tushar-sharma001/surfacecheck-visual-inspection/releases/tag/model-v1",
+  "source_commit": "bea7670351cba8e51fa37eb9843319ebb46b6b42",
+  "model_version": "ksdd2-mobilenet-v1",
+  "model_sha256": "f16b1e6317d43a673984635a4ed8709a9d7cfa2c22f2fa5fbf6666482efa7420",
+  "metadata_sha256": "91632dec7f900a361ec569741aa04a6cced5701c094fd9156cd4a7b45cba371e",
+  "split_sha256": "90ba376ada8d96231b74f5f9ea7501c9e6ae0125d8dc7cbe0d80e1177b7e0a73",
+  "training_environment": "Google Colab free CPU",
+  "keras_version": "3.16.0",
+  "benchmark": {
+    "startup_seconds": 5.822351639999852,
+    "first_inference_ms": 231.18915700024445,
+    "steady_median_ms": 126.83564999997543,
+    "steady_p95_ms": 138.0069845001799,
+    "peak_rss_mib": 645.5234375,
+    "runs": 12,
+    "rss_budget_mib": 1024,
+    "latency_budget_ms": 5000,
+    "within_budget": true,
+    "environment": "CPU benchmark; does not establish hosted performance"
+  }
+}
