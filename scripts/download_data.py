@@ -72,14 +72,14 @@ def normalize(extracted, root):
         if len(folders) != 1:
             raise ValueError("Expected one train and one test folder in the official archive.")
         folder = folders[0]
-        paths = sorted(path for path in folder.glob("*.png") if not path.stem.lower().endswith("_gt"))
+        paths = sorted(path for path in folder.glob("*.png") if path.stem.isdecimal())
         counts[split] = {"normal": 0, "defect": 0}
         for image_path in paths:
             gt = image_path.with_name(image_path.stem + "_GT.png")
             if not gt.exists():
                 gt = image_path.with_name(image_path.stem + "_gt.png")
             if not gt.exists():
-                raise ValueError("An image is missing its ground truth mask.")
+                raise ValueError("Missing ground truth for " + image_path.name)
             with Image.open(image_path) as image:
                 image.verify()
             with Image.open(gt) as mask:
