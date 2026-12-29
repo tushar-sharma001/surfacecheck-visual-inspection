@@ -14,7 +14,7 @@ from surfacecheck.demo import draw_sample, walkthrough
 from surfacecheck.engine import Engine
 from surfacecheck.images import decode_image
 
-st.set_page_config(page_title="SurfaceCheck · Visual inspection", page_icon="S", layout="wide")
+st.set_page_config(page_title="SurfaceCheck · Visual inspection", page_icon=":material/center_focus_strong:", layout="wide")
 st.markdown("<style>" + Path("assets/style.css").read_text() + "</style>", unsafe_allow_html=True)
 
 REPO = "https://github.com/tushar-sharma001/surfacecheck-visual-inspection"
@@ -202,8 +202,13 @@ with model_tab:
         st.write("Industrial anomaly data from MVTec Software GmbH. CC BY-NC-SA 4.0. Official access is required. Dataset images and masks are not bundled in GitHub.")
         st.link_button("Official dataset source", DATASET)
     with evaluation:
-        st.subheader("Not yet measured")
-        st.write("Authorized dataset download, fitting, tuning, and evaluation are pending. No accuracy or F1 claims are made. Metrics will come from a saved, leakage-checked test split.")
+        if engine.ready and engine.mode == "real" and engine.meta.get("evaluation_status") == "measured":
+            st.subheader("Held-out test results")
+            st.dataframe([{"Metric": key, "Value": value} for key, value in engine.meta["test_metrics"].items()], hide_index=True)
+            st.caption(f'Project test split · {engine.meta["test_count"]} images · not the official MVTec benchmark')
+        else:
+            st.subheader("Not yet measured")
+            st.write("Authorized dataset download, fitting, tuning, and evaluation are pending. No accuracy or F1 claims are made. Metrics will come from a saved, leakage-checked test split.")
         st.link_button("Read the model card", REPO + "/blob/feat/surfacecheck/MODEL_CARD.md")
     st.divider()
     st.subheader("Before relying on a result")

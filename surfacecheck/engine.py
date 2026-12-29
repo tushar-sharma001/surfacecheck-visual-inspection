@@ -55,14 +55,16 @@ class Engine:
             self.ready = True
             return
         try:
-            # Set before import, and use one worker on Render.
+            # Limit CPU threads so a small host stays responsive.
             os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
             os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
             os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
             os.environ.setdefault("OMP_NUM_THREADS", "1")
             import tensorflow as tf
-            tf.config.threading.set_intra_op_parallelism_threads(1)
-            tf.config.threading.set_inter_op_parallelism_threads(1)
+            if tf.config.threading.get_intra_op_parallelism_threads() != 1:
+                tf.config.threading.set_intra_op_parallelism_threads(1)
+            if tf.config.threading.get_inter_op_parallelism_threads() != 1:
+                tf.config.threading.set_inter_op_parallelism_threads(1)
             model_path = Path(self.config.get("MODEL_PATH", "artifacts/model.keras"))
             meta_path = Path(self.config.get("MODEL_METADATA_PATH", "artifacts/metadata.json"))
             if self.config.get("MODEL_URL"):

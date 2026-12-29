@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   app:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest==8.3.5
       - name: Validate image handling and Streamlit interactions
-        run: python -m pytest tests/test_app.py tests/test_images.py -q
+        run: python -m pytest tests/test_app.py tests/test_images.py tests/test_data.py -q
         env:
           MODEL_MODE: demo
       - name: Check Python syntax
@@ -43,3 +43,21 @@ jobs:
           name: surfacecheck-interface
           path: reports/ui/
           retention-days: 7
+
+  tensorflow:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Verify Keras serialization, preprocessing and inference
+        run: python -m pytest tests/test_model.py -q
+        env:
+          TF_CPP_MIN_LOG_LEVEL: "2"
+          TF_NUM_INTRAOP_THREADS: "1"
+          TF_NUM_INTEROP_THREADS: "1"
+          OMP_NUM_THREADS: "1"
