@@ -14,7 +14,7 @@
 }
 .block-container {
   max-width: 1280px;
-  padding: 2rem 2.25rem 1.5rem;
+  padding: 4.75rem 2.25rem 1.5rem;
 }
 .stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp label,
 .stApp button, .stApp input, .stApp textarea { font-family: inherit; }
@@ -23,6 +23,7 @@
 .stApp h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.15px; }
 .stApp p, .stApp li { line-height: 1.65; }
 [data-testid="stCaptionContainer"] { color: var(--sc-muted); font-size: .79rem; line-height: 1.6; }
+[data-testid="stCaptionContainer"] p { color: var(--sc-muted); }
 [data-testid="stSidebar"] {
   width: 264px !important;
   min-width: 264px !important;
@@ -120,7 +121,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .empty-result { min-height: 220px; }
 }
 @media (max-width: 640px) {
-  .block-container { padding: 1.4rem 1rem 1.25rem; }
+  .block-container { padding: 4.5rem 1rem 1.25rem; }
   .stApp h1 { font-size: 1.7rem; }
   [data-baseweb="tab-list"] { gap: 1.1rem; }
   [data-baseweb="tab"] { font-size: .76rem; }

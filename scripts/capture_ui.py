@@ -14,6 +14,10 @@ with sync_playwright() as p:
     page.locator(".st-key-inspection-grid").wait_for()
     page.evaluate("document.fonts.ready")
 
+    header = page.get_by_test_id("stHeader").bounding_box()
+    eyebrow = page.locator(".eyebrow").first.bounding_box()
+    assert eyebrow["y"] >= header["y"] + header["height"], "Page label is covered by the fixed toolbar"
+
     columns = page.locator('.st-key-inspection-grid [data-testid="stColumn"]')
     assert columns.count() == 2
     boxes = [column.bounding_box() for column in columns.all()]
@@ -34,6 +38,9 @@ with sync_playwright() as p:
     mobile.get_by_role("heading", name="Inspection workspace", exact=True).wait_for()
     mobile.locator(".st-key-inspection-grid").wait_for()
     mobile.evaluate("document.fonts.ready")
+    mobile_header = mobile.get_by_test_id("stHeader").bounding_box()
+    mobile_eyebrow = mobile.locator(".eyebrow").first.bounding_box()
+    assert mobile_eyebrow["y"] >= mobile_header["y"] + mobile_header["height"], "Mobile page label is covered by the toolbar"
     layout["mobile_width"] = mobile.evaluate("({viewport: window.innerWidth, content: document.documentElement.scrollWidth})")
     assert layout["mobile_width"]["content"] <= layout["mobile_width"]["viewport"] + 1, "Mobile content overflows horizontally"
     mobile.screenshot(path=str(out / "mobile.png"), full_page=True)
