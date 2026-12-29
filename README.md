@@ -34,7 +34,7 @@ Open forwarded port 8501. Demo mode works without data or model weights.
 
 ## Train in Google Colab
 
-[Open the training notebook in Colab](https://colab.research.google.com/github/tushar-sharma001/surfacecheck-visual-inspection/blob/feat/surfacecheck/notebooks/train_surfacecheck_colab.ipynb). Use a free CPU runtime and run the cells in order. It creates an isolated Python environment, downloads the official data, trains and tunes the model, evaluates the locked test set, benchmarks inference, and downloads the model bundle. No Drive mount or API token is needed.
+[Open the training notebook in Colab](https://colab.research.google.com/github/tushar-sharma001/surfacecheck-visual-inspection/blob/feat/surfacecheck/notebooks/train_surfacecheck_colab.ipynb). Use a free CPU runtime and run the cells in order. TensorFlow CPU 2.20 supports Colab's Python 3.13 runtime; dependency output is streamed so setup errors remain visible. It creates an isolated Python environment, downloads the official data, trains and tunes the model, evaluates the locked test set, benchmarks inference, and downloads the model bundle. No Drive mount or API token is needed.
 
 ## Train and evaluate
 
