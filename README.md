@@ -6,6 +6,10 @@ The app is deliberately explicit about what ran. Its synthetic walkthrough does 
 
 **Current status:** trained and evaluated on Colab free CPU. The [verified model release](https://github.com/tushar-sharma001/surfacecheck-visual-inspection/releases/tag/model-v1) is published outside Git history. GitHub checks cover the app and TensorFlow pipeline. Streamlit deployment is the remaining manual step; no live URL is claimed yet.
 
+![SurfaceCheck running in demonstration mode, captured from the working Streamlit app](docs/screenshots/workspace.png)
+
+The screenshot is a real capture from the GitHub-hosted app check. Its synthetic sample and demonstration-only result are labeled in the interface.
+
 ## What is here
 
 - A responsive Streamlit interface with image validation, previews, loading and error states.
