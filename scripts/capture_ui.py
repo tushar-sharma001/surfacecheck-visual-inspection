@@ -17,3 +17,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 390, "height": 844})
     page.screenshot(path=str(out / "mobile.png"), full_page=True)
     browser.close()
+
+# The screenshot contains only the synthetic walkthrough, with no user uploads.
+import base64
+print("SURFACECHECK_SCREENSHOT:" + base64.b64encode((out / "workspace.png").read_bytes()).decode())

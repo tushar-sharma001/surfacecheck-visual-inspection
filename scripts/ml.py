@@ -22,7 +22,8 @@ def read_manifest(path, root):
             raise ValueError("Dataset content changed after the split was created.")
     membership = {}
     for row in manifest["records"]:
-        membership.setdefault(row["group"], set()).add(row["split"])
+        if row["split"] != "excluded":
+            membership.setdefault(row["group"], set()).add(row["split"])
     if any(len(value) != 1 for value in membership.values()):
         raise ValueError("Related images cross split boundaries.")
     return manifest

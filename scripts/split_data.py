@@ -1,4 +1,4 @@
-"""Create a fixed project split without reusing validation examples for final reporting."""
+"""Keep the official test set locked and group similar images before validation splitting."""
 import argparse
 from collections import Counter
 import hashlib
@@ -7,24 +7,21 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
+from sklearn.model_selection import StratifiedGroupKFold
 
 
 def difference_hash(path):
     with Image.open(path) as image:
         gray = np.asarray(image.convert("L").resize((17, 16)))
-    bits = gray[:, 1:] > gray[:, :-1]
-    return int.from_bytes(np.packbits(bits.reshape(-1)).tobytes(), "big")
+    return int.from_bytes(np.packbits((gray[:, 1:] > gray[:, :-1]).reshape(-1)).tobytes(), "big")
 
 
 def make_manifest(root, distance=2, seed=42):
     root = root.resolve()
-    category = root / "bottle"
-    paths = sorted((category / "train/good").glob("*.png")) + sorted((category / "test").glob("*/*.png"))
+    paths = sorted((root / "surface/train").glob("*/*.png")) + sorted((root / "surface/test").glob("*/*.png"))
     if len(paths) < 40:
-        raise ValueError("Download and validate the bottle category first.")
-    records = []
-    hashes = []
+        raise ValueError("Download and validate KolektorSDD2 first.")
+    records, hashes = [], []
     parents = list(range(len(paths)))
 
     def group(i):
@@ -34,14 +31,14 @@ def make_manifest(root, distance=2, seed=42):
         return i
 
     for path in paths:
-        official = "train" if path.parent.parent.name == "train" else "test"
-        subtype = path.parent.name
-        mask = category / "ground_truth" / subtype / (path.stem + "_mask.png")
-        if official == "test" and subtype != "good" and not mask.is_file():
-            raise ValueError("Missing ground truth mask.")
+        official = path.parent.parent.name
+        defective = path.parent.name != "good"
+        mask = root / "surface/ground_truth" / official / (path.stem + "_mask.png")
+        if defective and not mask.is_file():
+            raise ValueError("Missing defect mask.")
         records.append({"path": str(path.relative_to(root)), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                        "official_split": official, "subtype": subtype, "label": int(subtype != "good"),
-                        "mask": str(mask.relative_to(root)) if official == "test" and subtype != "good" else None})
+                        "official_split": official, "subtype": path.parent.name, "label": int(defective),
+                        "mask": str(mask.relative_to(root)) if defective else None})
         hashes.append(difference_hash(path))
     for i in range(len(paths)):
         for j in range(i):
@@ -49,41 +46,33 @@ def make_manifest(root, distance=2, seed=42):
                 parents[group(i)] = group(j)
     for i, row in enumerate(records):
         row["group"] = group(i)
-    groups = {}
+    test_groups = {r["group"] for r in records if r["official_split"] == "test"}
     for row in records:
-        groups.setdefault(row["group"], set()).add(row["official_split"])
-    if any(len(splits) > 1 for splits in groups.values()):
-        raise ValueError("Related images span official train/test partitions. Review grouping before continuing; do not train through this warning.")
-    train = [i for i, row in enumerate(records) if row["official_split"] == "train"]
-    test = [i for i, row in enumerate(records) if row["official_split"] == "test"]
-    fit, calibration = next(GroupShuffleSplit(n_splits=1, test_size=.2, random_state=seed).split(train, groups=[records[i]["group"] for i in train]))
-    for positions, split in ((fit, "fit"), (calibration, "calibration")):
-        for pos in positions:
-            records[train[pos]]["split"] = split
-    # The original test set is now development data; final numbers are NOT official MVTec benchmark numbers.
+        row["split"] = "test" if row["official_split"] == "test" else "excluded" if row["group"] in test_groups else "fit"
+    train = [i for i, r in enumerate(records) if r["split"] == "fit"]
     folds = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
-    for fold, (_, holdout) in enumerate(folds.split(test, [records[i]["subtype"] for i in test], [records[i]["group"] for i in test])):
-        for pos in holdout:
-            records[test[pos]]["split"] = "validation" if fold < 2 else "test"
-    for split in ("validation", "test"):
+    _, validation = next(folds.split(train, [records[i]["label"] for i in train], [records[i]["group"] for i in train]))
+    for pos in validation:
+        records[train[pos]]["split"] = "validation"
+    for split in ("fit", "validation", "test"):
         if {r["label"] for r in records if r["split"] == split} != {0, 1}:
-            raise ValueError("Both classes are required in validation and test.")
-    for split in ("fit", "calibration"):
-        if sum(r["split"] == split for r in records) < 5:
-            raise ValueError("Too few independent normal groups for a split.")
-    split_groups = {}
+            raise ValueError("Both classes are required in each split.")
+    membership = {}
     for row in records:
-        split_groups.setdefault(row["group"], set()).add(row["split"])
-    if any(len(values) != 1 for values in split_groups.values()):
+        if row["split"] != "excluded":
+            membership.setdefault(row["group"], set()).add(row["split"])
+    if any(len(values) != 1 for values in membership.values()):
         raise ValueError("A related group crossed partitions.")
-    return {"version": 1, "seed": seed, "category": "bottle", "hash_distance": distance,
-            "strategy": "normal grouped 80/20; official test grouped stratified 2/5 validation, 3/5 locked test",
-            "counts": dict(Counter(row["split"] for row in records)), "records": records}
+    return {"version": 2, "seed": seed, "category": "kolektor_surface", "hash_distance": distance,
+            "strategy": "official train grouped stratified 80/20 fit/validation; official test locked; overlapping train groups excluded",
+            "counts": dict(Counter(r["split"] for r in records)),
+            "class_counts": {split: dict(Counter(str(r["label"]) for r in records if r["split"] == split)) for split in ("fit", "validation", "test", "excluded")},
+            "records": records}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("data/mvtec"))
+    parser.add_argument("--root", type=Path, default=Path("data/ksdd2"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/split.json"))
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--hash-distance", type=int, default=2)
@@ -93,7 +82,7 @@ def main():
     manifest = make_manifest(args.root, args.hash_distance, args.seed)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(manifest, indent=2))
-    print(json.dumps(manifest["counts"], indent=2))
+    print(json.dumps({key: manifest[key] for key in ("counts", "class_counts", "strategy")}, indent=2))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ st.set_page_config(page_title="SurfaceCheck · Visual inspection", page_icon=":m
 st.markdown("<style>" + Path("assets/style.css").read_text() + "</style>", unsafe_allow_html=True)
 
 REPO = "https://github.com/tushar-sharma001/surfacecheck-visual-inspection"
-DATASET = "https://www.mvtec.com/research-teaching/datasets/mvtec-ad"
+DATASET = "https://www.vicos.si/resources/kolektorsdd2/"
 
 
 @st.cache_resource(show_spinner="Preparing the inspection workspace…")
@@ -74,7 +74,7 @@ if engine.mode == "demo":
 elif not engine.ready:
     st.error("Model startup failed. Check artifact settings in the host configuration.")
 else:
-    st.caption("Supported category: MVTec AD bottle. Other objects and capture conditions are outside the evaluated scope.")
+    st.caption("Supported category: KolektorSDD2 surfaces. Other objects and capture conditions are outside the evaluated scope.")
 
 inspect_tab, history_tab, model_tab = st.tabs(["Inspect a surface", "Session history", "Model & dataset"])
 with inspect_tab:
@@ -138,7 +138,7 @@ with inspect_tab:
                     label = {"defect": "Defect", "no_defect": "No defect", "demo_only": "Demo only"}[result["prediction"]]
                     st.session_state.history.insert(0, {
                         "Image": name, "Result": label,
-                        "Anomaly index": result["score"], "Mode": result["mode"],
+                        "Inspection index": result["score"], "Mode": result["mode"],
                         "Time": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
                     })
                     st.session_state.history = st.session_state.history[:8]
@@ -153,7 +153,7 @@ with inspect_tab:
                 st.markdown('<span class="badge">TENSORFLOW / CPU INFERENCE</span>', unsafe_allow_html=True)
                 st.subheader("Defect detected" if result["prediction"] == "defect" else "No defect detected")
             st.write(result["explanation"])
-            st.metric("Anomaly index", "Not measured" if result["score"] is None else f'{result["score"]:.3f}')
+            st.metric("Inspection index", "Not measured" if result["score"] is None else f'{result["score"]:.3f}')
             if result["score"] is not None:
                 st.caption("0–1 display index · 0.5 decision boundary · not a probability or confidence estimate")
                 st.caption(f'Raw score {result["raw_score"]:.3f} / threshold {result["threshold"]:.3f}')
@@ -167,7 +167,7 @@ with inspect_tab:
     if image is not None and result and (result.get("fixture") or result.get("annotation")):
         with st.container(border=True):
             st.subheader("Illustrated localization" if result["mode"] == "demo" else "Suspicious regions")
-            st.caption("Fixed overlay — not model output" if result["mode"] == "demo" else "Orange regions exceed the calibrated pixel threshold.")
+            st.caption("Fixed overlay — not model output" if result["mode"] == "demo" else "Grad-CAM highlights model evidence; the overlay is not a segmentation mask.")
             original, overlay = st.columns(2)
             with original:
                 st.image(image, caption="Original", use_container_width=True)
@@ -195,25 +195,25 @@ with model_tab:
     approach, provenance, evaluation = st.columns(3, gap="large")
     with approach:
         st.subheader("Small model. Spatial signal.")
-        st.write("The training workflow uses a frozen MobileNetV2 backbone and fits normal-feature statistics. It tunes the feature layer and thresholds on validation data, then evaluates once on held-out test data.")
+        st.write("The workflow trains a small classifier head on frozen MobileNetV2 features. Validation selects feature layers, head size, dropout, learning rate, and decision thresholds. The official test set stays locked until the model is selected.")
         st.caption("TensorFlow/Keras · CPU · 160 × 160 input")
     with provenance:
-        st.subheader("MVTec AD · bottle")
-        st.write("Industrial anomaly data from MVTec Software GmbH. CC BY-NC-SA 4.0. Official access is required. Dataset images and masks are not bundled in GitHub.")
+        st.subheader("KolektorSDD2")
+        st.write("Industrial surface data from Kolektor Group and ViCoS Lab. CC BY-NC-SA 4.0. The downloader uses the official public source. Images and masks stay outside GitHub.")
         st.link_button("Official dataset source", DATASET)
     with evaluation:
         if engine.ready and engine.mode == "real" and engine.meta.get("evaluation_status") == "measured":
             st.subheader("Held-out test results")
             st.dataframe([{"Metric": key, "Value": value} for key, value in engine.meta["test_metrics"].items()], hide_index=True)
-            st.caption(f'Project test split · {engine.meta["test_count"]} images · not the official MVTec benchmark')
+            st.caption(f'Official test split · {engine.meta["test_count"]} images · related training groups excluded')
         else:
             st.subheader("Not yet measured")
-            st.write("Authorized dataset download, fitting, tuning, and evaluation are pending. No accuracy or F1 claims are made. Metrics will come from a saved, leakage-checked test split.")
+            st.write("Training and evaluation results load from the configured model artifact. Until then, no accuracy or F1 claims are made.")
         st.link_button("Read the model card", REPO + "/blob/feat/surfacecheck/MODEL_CARD.md")
     st.divider()
     st.subheader("Before relying on a result")
-    st.write("This is an educational inspection aid, not a release gate. A bottle model does not generalize to arbitrary manufactured parts. Lighting, pose, camera, and background shifts can cause missed defects or false alarms. The synthetic flange only demonstrates the interface.")
+    st.write("This is an educational inspection aid, not a release gate. A model trained on KolektorSDD2 surfaces does not generalize to arbitrary manufactured parts. Lighting, pose, camera, and background shifts can cause missed defects or false alarms. The synthetic flange only demonstrates the interface.")
     with st.expander("How tuning and evaluation work"):
-        st.write("Normal training images are grouped by perceptual similarity before fitting. The official test images are divided into development validation and a locked test partition; this is a project split, not the official MVTec benchmark. Validation selects the feature layer, image threshold, and pixel threshold. Final reporting includes accuracy, precision, recall, F1, F2, confusion matrix, per-class results, image AUROC/AP, pixel AUROC/AP, and pixel F1/IoU.")
+        st.write("The official training images are grouped by perceptual similarity before an 80/20 train/validation split. Related training groups overlapping the official test set are excluded. Validation selects hyperparameters and thresholds. Final reporting includes accuracy, precision, recall, F1, F2, confusion matrix, per-class results, image AUROC/AP, and coarse Grad-CAM localization metrics at 160 pixels.")
         st.write("The selection objective prioritizes defect recall through F2. Scores are not calibrated probabilities. Small test sets produce wide uncertainty intervals; the report includes bootstrap intervals and the exact split manifest.")
 st.markdown('<div class="footer"><span>SurfaceCheck / Visual inspection, with context.</span><span>Educational use · Human review required</span></div>', unsafe_allow_html=True)

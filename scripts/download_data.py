@@ -1,27 +1,27 @@
-"""Download only from an official link obtained through MVTec's access process."""
+"""Download KolektorSDD2 from the link published by ViCoS Lab."""
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
-import tarfile
 import tempfile
 from urllib.parse import urlparse
+import zipfile
 
 import httpx
+import numpy as np
 from PIL import Image
 
-SOURCE = "https://www.mvtec.com/research-teaching/datasets/mvtec-ad"
-HOSTS = ("mvtec.com", "mvtec-datasets.com")
-MAX_DOWNLOAD = 800 * 1024 * 1024
-MAX_EXTRACTED = 2 * 1024 * 1024 * 1024
+SOURCE = "https://www.vicos.si/resources/kolektorsdd2/"
+DOWNLOAD = "https://go.vicos.si/kolektorsdd2"
+MAX_DOWNLOAD = 900 * 1024 * 1024
+MAX_EXTRACTED = 3 * 1024 * 1024 * 1024
 
 
 def official_url(url):
     parsed = urlparse(url)
     host = parsed.hostname or ""
-    return parsed.scheme == "https" and any(host == h or host.endswith("." + h) for h in HOSTS)
+    return parsed.scheme == "https" and (host == "vicos.si" or host.endswith(".vicos.si"))
 
 
 def fetch(url, path):
@@ -29,7 +29,7 @@ def fetch(url, path):
     with httpx.Client(timeout=120, follow_redirects=False) as client:
         for _ in range(6):
             if not official_url(url):
-                raise ValueError("Use the official download host. No third-party mirrors are accepted.")
+                raise ValueError("The download left the official vicos.si host.")
             with client.stream("GET", url) as response:
                 if response.is_redirect:
                     url = str(response.url.join(response.headers["location"]))
@@ -40,91 +40,89 @@ def fetch(url, path):
                     for chunk in response.iter_bytes():
                         size += len(chunk)
                         if size > MAX_DOWNLOAD:
-                            raise ValueError("Archive exceeds 800 MiB. Request the bottle category, not the full dataset.")
+                            raise ValueError("Archive exceeds the 900 MiB safety limit.")
                         digest.update(chunk)
                         out.write(chunk)
                 return digest.hexdigest(), size
-    raise ValueError("Too many redirects from the official source.")
+    raise ValueError("Too many download redirects.")
 
 
-def extract_bottle(archive, destination):
-    size = 0
-    count = 0
-    with tarfile.open(archive, "r:*") as data:
-        for member in data:
-            parts = Path(member.name).parts
-            if "bottle" not in parts:
-                continue
-            parts = parts[parts.index("bottle"):]
-            if member.issym() or member.islnk() or ".." in parts or Path(member.name).is_absolute():
+def extract_archive(archive, destination):
+    total = 0
+    with zipfile.ZipFile(archive) as data:
+        for member in data.infolist():
+            parts = Path(member.filename).parts
+            if Path(member.filename).is_absolute() or ".." in parts or (member.external_attr >> 16) & 0o170000 == 0o120000:
                 raise ValueError("Unsafe archive entry.")
+            total += member.file_size
+            if total > MAX_EXTRACTED:
+                raise ValueError("Extracted archive exceeds 3 GiB.")
+            if member.is_dir():
+                continue
             target = destination.joinpath(*parts)
-            if member.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-            elif member.isfile():
-                size += member.size
-                count += 1
-                if size > MAX_EXTRACTED or count > 4000:
-                    raise ValueError("Extracted archive exceeds expected limits.")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with data.extractfile(member) as src, target.open("wb") as out:
-                    shutil.copyfileobj(src, out)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with data.open(member) as src, target.open("wb") as out:
+                shutil.copyfileobj(src, out)
 
 
-def validate(root):
-    category = root / "bottle"
-    training = sorted((category / "train/good").glob("*.png"))
-    testing = sorted((category / "test").glob("*/*.png"))
-    if len(training) < 20 or len(testing) < 20:
-        raise ValueError("Expected bottle/train/good/*.png and bottle/test/<type>/*.png.")
-    masks = 0
-    for path in training + testing:
-        with Image.open(path) as image:
-            image.verify()
-        if path.parent.parent.name == "test" and path.parent.name != "good":
-            mask = category / "ground_truth" / path.parent.name / (path.stem + "_mask.png")
-            if not mask.is_file():
-                raise ValueError("A defect image is missing its ground-truth mask.")
-            with Image.open(mask) as image:
+def normalize(extracted, root):
+    counts = {}
+    for split in ("train", "test"):
+        folders = [path for path in extracted.rglob(split) if path.is_dir()]
+        if len(folders) != 1:
+            raise ValueError("Expected one train and one test folder in the official archive.")
+        folder = folders[0]
+        paths = sorted(path for path in folder.glob("*.png") if not path.stem.lower().endswith("_gt"))
+        counts[split] = {"normal": 0, "defect": 0}
+        for image_path in paths:
+            gt = image_path.with_name(image_path.stem + "_GT.png")
+            if not gt.exists():
+                gt = image_path.with_name(image_path.stem + "_gt.png")
+            if not gt.exists():
+                raise ValueError("An image is missing its ground truth mask.")
+            with Image.open(image_path) as image:
                 image.verify()
-            masks += 1
-    return {"train_normal": len(training), "test_images": len(testing), "defect_masks": masks}
+            with Image.open(gt) as mask:
+                defective = bool(np.asarray(mask.convert("L")).max() > 0)
+            label = "defect" if defective else "good"
+            counts[split]["defect" if defective else "normal"] += 1
+            target = root / "surface" / split / label / image_path.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image_path, target)
+            if defective:
+                target_mask = root / "surface/ground_truth" / split / (image_path.stem + "_mask.png")
+                target_mask.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(gt, target_mask)
+    expected = {"train": {"normal": 2085, "defect": 246}, "test": {"normal": 894, "defect": 110}}
+    if counts != expected:
+        raise ValueError("Counts differ from the official 3335-image release; review the data version.")
+    return counts
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("data/mvtec"))
-    parser.add_argument("--archive", type=Path, help="Already-authorized archive in the Codespace")
-    parser.add_argument("--accept-terms", action="store_true", help="Confirm you reviewed current CC BY-NC-SA terms and obtained authorized access")
+    parser.add_argument("--root", type=Path, default=Path("data/ksdd2"))
     args = parser.parse_args()
-    if not args.accept_terms:
-        parser.error("Review the current license and obtain access at " + SOURCE + ", then use --accept-terms.")
-    url = os.getenv("MVTEC_ARCHIVE_URL")
-    if not args.archive and not url:
-        parser.error("Complete MVTec's official form, then add its bottle archive link as Codespaces secret MVTEC_ARCHIVE_URL, or provide --archive. Data was not downloaded.")
+    if (args.root / "surface").exists():
+        parser.error("The dataset already exists. Use another --root to keep versions separate.")
     args.root.parent.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory(dir=args.root.parent) as temp:
             staging = Path(temp)
-            archive = args.archive
-            details = {}
-            if archive is None:
-                archive = staging / "bottle.archive"
-                details["archive_sha256"], details["compressed_bytes"] = fetch(url, archive)
-            else:
-                details["archive_sha256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
-                details["compressed_bytes"] = archive.stat().st_size
-            extract_bottle(archive, staging / "extracted")
-            details.update(validate(staging / "extracted"))
+            archive = staging / "ksdd2.zip"
+            digest, size = fetch(DOWNLOAD, archive)
+            extract_archive(archive, staging / "extracted")
+            counts = normalize(staging / "extracted", staging / "normalized")
             args.root.mkdir(parents=True, exist_ok=True)
-            if (args.root / "bottle").exists():
-                raise ValueError("The target bottle directory already exists. Use a fresh --root to avoid mixing versions.")
-            shutil.move(str(staging / "extracted/bottle"), str(args.root / "bottle"))
-            details.update(source=SOURCE, license="CC BY-NC-SA 4.0", category="bottle")
-            (args.root / "provenance.json").write_text(json.dumps(details, indent=2))
-            print(json.dumps(details, indent=2))
-    except Exception:
-        raise SystemExit("Download or validation failed. Check authorized access, archive format, disk space, and the expected directory layout. URLs and credentials are not logged.") from None
+            shutil.move(str(staging / "normalized/surface"), str(args.root / "surface"))
+            info = {"source": SOURCE, "license": "CC BY-NC-SA 4.0", "archive_sha256": digest,
+                    "compressed_bytes": size, "counts": counts}
+            (args.root / "provenance.json").write_text(json.dumps(info, indent=2))
+            print(json.dumps(info, indent=2))
+    except Exception as error:
+        if isinstance(error, ValueError):
+            raise SystemExit(str(error)) from None
+        raise SystemExit("Official download failed. Retry later or check source availability; no mirrors or gated workarounds are used.") from None
 
 
 if __name__ == "__main__":

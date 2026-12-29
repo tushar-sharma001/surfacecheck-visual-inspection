@@ -75,7 +75,7 @@ class Engine:
             self.pixel_threshold = float(self.meta["pixel_threshold"])
             if not np.isfinite([self.threshold, self.pixel_threshold]).all() or min(self.threshold, self.pixel_threshold) <= 0:
                 raise ValueError("Invalid thresholds")
-            if self.meta.get("category") != "bottle" or self.meta.get("input_size") != 160:
+            if self.meta.get("category") != "kolektor_surface" or self.meta.get("input_size") != 160:
                 raise ValueError("Unsupported artifact configuration")
             self.model = tf.keras.models.load_model(model_path, compile=False, safe_mode=True)
             self.version = str(self.meta["model_version"])
@@ -91,15 +91,15 @@ class Engine:
             return dict(prediction="demo_only", score=None, raw_score=None, threshold=None,
                         uncertain=True, manual_review=True, annotation=None,
                         explanation="Demonstration mode: this upload was validated, but no trained model was run. No quality decision was made.")
-        from .scoring import image_score
-        rgb = image.resize((160, 160), Image.Resampling.BILINEAR)
-        x = np.asarray(rgb, dtype=np.float32)[None]
-        heat = np.asarray(self.model(x, training=False))[0, ..., 0]
-        if not np.isfinite(heat).all():
+        import tensorflow as tf
+        from .localization import cam_maps
+        x = tf.image.resize(np.asarray(image, dtype="float32"), (160, 160), method="bilinear")[None]
+        probability, maps = cam_maps(self.model, x)
+        heat = maps[0]
+        raw = float(probability[0])
+        if not np.isfinite(heat).all() or not np.isfinite(raw):
             raise ValueError("Non-finite model output")
-        raw = image_score(heat)
         ratio = raw / self.threshold
-        # Bounded display score; NOT a probability or calibrated confidence.
         score = float(ratio / (1 + ratio))
         uncertain = bool(0.8 <= ratio <= 1.2)
         overlay = np.asarray(image.copy(), dtype=np.float32)
@@ -111,6 +111,6 @@ class Engine:
                     raw_score=raw, threshold=self.threshold, uncertain=uncertain,
                     manual_review=uncertain,
                     annotation="data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode(),
-                    explanation=("Features differ from normal training bottles." if ratio >= 1 else "Features are within the learned normal range.")
-                    + " The score is an anomaly index, not confidence. "
-                    + ("Near the decision threshold; manual review recommended." if uncertain else "Verify capture conditions and category before using this result."))
+                    explanation=("The model found features associated with surface defects." if ratio >= 1 else "The defect score is below the validation-selected threshold.")
+                    + " The inspection index is not calibrated confidence. Grad-CAM shows coarse model evidence, not a defect boundary. "
+                    + ("Near the decision threshold; manual review recommended." if uncertain else "Check capture conditions and domain fit before using this result."))

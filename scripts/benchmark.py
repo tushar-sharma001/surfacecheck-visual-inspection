@@ -8,7 +8,7 @@ import time
 import numpy as np
 
 from surfacecheck.engine import Engine
-from scripts.ml import rgb
+from PIL import Image
 
 
 def main():
@@ -25,11 +25,13 @@ def main():
     if not engine.ready:
         raise SystemExit("Model startup failed. No benchmark success was recorded.")
     startup = time.perf_counter() - start
-    x = rgb(args.image)[None]
+    with Image.open(args.image) as source:
+        image = source.convert("RGB")
+    image.thumbnail((1024, 1024))
     times = []
     for _ in range(12):
         start = time.perf_counter()
-        np.asarray(engine.model(x, training=False))
+        engine.predict(image)
         times.append((time.perf_counter() - start) * 1000)
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     p95 = float(np.percentile(times[1:], 95))
