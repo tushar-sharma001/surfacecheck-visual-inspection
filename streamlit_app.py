@@ -47,51 +47,58 @@ if "history" not in st.session_state:
     st.session_state.history = []
 
 with st.sidebar:
-    st.markdown('<div class="brand"><span class="brand-icon">SC</span><span>SurfaceCheck<small>VISUAL INSPECTION</small></span></div>', unsafe_allow_html=True)
-    st.markdown('<div class="rail-label">WORKSPACE / 01</div>', unsafe_allow_html=True)
-    st.markdown("**Inspection workspace**")
-    st.caption("A clear view of surface defects, with room for human judgment.")
-    st.divider()
-    if engine.mode == "real" and engine.ready:
-        st.success("TensorFlow model ready")
-        st.caption(engine.version)
-    elif engine.mode == "demo":
-        st.info("Demonstration mode")
-        st.caption("Image handling and workflow are available. Trained inference is not enabled.")
+    with st.container(key="sidebar-brand"):
+        st.markdown('<div class="brand"><span class="brand-icon">SC</span><span>SurfaceCheck<small>VISUAL INSPECTION</small></span></div>', unsafe_allow_html=True)
+    with st.container(key="sidebar-workspace"):
+        st.markdown('<div class="rail-label">WORKSPACE / 01</div>', unsafe_allow_html=True)
+        st.markdown("**Inspection workspace**")
+        st.caption("A clear view of surface defects, with room for human judgment.")
+    with st.container(key="sidebar-model"):
+        st.markdown('<div class="rail-label">MODEL STATUS</div>', unsafe_allow_html=True)
+        if engine.mode == "real" and engine.ready:
+            st.success("TensorFlow model ready")
+            st.caption(engine.version)
+        elif engine.mode == "demo":
+            st.info("Demonstration mode")
+            st.caption("Explore the workflow without a trained prediction.")
+        else:
+            st.error("Model unavailable")
+            st.caption(engine.error)
+    with st.container(key="sidebar-links"):
+        st.link_button("View source", REPO, use_container_width=True)
+        st.link_button("Dataset & license", DATASET, use_container_width=True)
+    with st.container(key="sidebar-footer"):
+        st.markdown('<p class="rail-note">Surface details.<br>Clearer decisions.</p>', unsafe_allow_html=True)
+        st.caption("Educational portfolio · v0.1")
+        st.caption("Uploads stay in session memory and are never written to disk.")
+
+with st.container(key="workspace-heading"):
+    st.markdown('<div class="eyebrow">QUALITY, IN FOCUS</div>', unsafe_allow_html=True)
+    st.title("Inspection workspace")
+    st.write("Examine a surface. Understand the signal. Keep a human in the loop.")
+
+    if engine.mode == "demo":
+        st.info("Demonstration mode is active. The published model has measured test results in Model & dataset. Connect its release settings to enable trained inference.")
+    elif not engine.ready:
+        st.error("Model startup failed. Check artifact settings in the host configuration.")
     else:
-        st.error("Model unavailable")
-        st.caption(engine.error)
-    st.markdown('<div class="rail-note">Surface details.<br>Clearer decisions.</div>', unsafe_allow_html=True)
-    st.link_button("View source", REPO, use_container_width=True)
-    st.link_button("Dataset & license", DATASET, use_container_width=True)
-    st.caption("Educational portfolio · v0.1")
-    st.caption("Session history clears on browser disconnect. Uploads are never written to disk.")
-
-st.markdown('<div class="eyebrow">QUALITY, IN FOCUS</div>', unsafe_allow_html=True)
-st.title("Inspection workspace")
-st.write("Examine a surface. Understand the signal. Keep a human in the loop.")
-
-if engine.mode == "demo":
-    st.info("Demonstration mode is active. The published model has measured test results in Model & dataset. Connect its release settings to enable trained inference.")
-elif not engine.ready:
-    st.error("Model startup failed. Check artifact settings in the host configuration.")
-else:
-    st.caption("Supported category: KolektorSDD2 surfaces. Other objects and capture conditions are outside the evaluated scope.")
+        st.caption("Supported category: KolektorSDD2 surfaces. Other objects and capture conditions are outside the evaluated scope.")
 
 inspect_tab, history_tab, model_tab = st.tabs(["Inspect a surface", "Session history", "Model & dataset"])
 with inspect_tab:
-    left, right = st.columns([1.15, 1], gap="large")
+    with st.container(key="inspection-grid"):
+        left, right = st.columns(2, gap="medium", border=True)
     image = None
     payload_id = "sample"
     name = "Machined flange · synthetic"
     source = None
-    with left, st.container(border=True):
+    with left, st.container(key="inspection-image"):
         st.markdown('<div class="section-label">01 / INSPECTION IMAGE</div>', unsafe_allow_html=True)
         source = st.radio("Image source", ["Demonstration sample", "Upload product image"], horizontal=True, label_visibility="collapsed")
         if source == "Demonstration sample":
             image = draw_sample()
-            st.image(image, caption="Original vector fixture · demonstration only", use_container_width=True)
-            st.caption("Machined flange / synthetic image / no dataset material")
+            st.image(image, caption="Machined flange · synthetic demonstration image", use_container_width=True)
+
         else:
             payload_id = "empty-upload"
             uploaded = st.file_uploader("Choose a product image", type=["jpg", "jpeg", "png", "webp"], help="Up to 5 MiB. Single frame. Maximum 12 megapixels. Images are processed in memory.")
@@ -113,11 +120,14 @@ with inspect_tab:
         st.session_state.pop("result", None)
         st.session_state.input_id = payload_id
 
-    with right, st.container(border=True):
+    with right, st.container(key="inspection-result"):
         st.markdown('<div class="section-label">02 / INSPECTION RESULT</div>', unsafe_allow_html=True)
-        run = st.button("Inspect demo sample" if source == "Demonstration sample" else "Run inspection",
-                        type="primary", use_container_width=True,
-                        disabled=image is None or (engine.mode == "real" and not engine.ready))
+        result_area = st.container(key="inspection-result-body")
+        with st.container(key="inspection-actions"):
+            run = st.button("Inspect demo sample" if source == "Demonstration sample" else "Run inspection",
+                            type="primary", use_container_width=True,
+                            disabled=image is None or (engine.mode == "real" and not engine.ready))
+            st.caption("Processed in memory · no uploaded image is saved")
         if run and image is not None:
             with st.spinner("Inspecting the image…"):
                 start = time.perf_counter()
@@ -147,30 +157,31 @@ with inspect_tab:
                 except Exception:
                     st.error("The inspection could not run. Check model readiness and try again. Uploaded image contents are not logged.")
         result = st.session_state.get("result")
-        if result:
-            if result["mode"] == "demo":
-                st.markdown('<span class="badge">DEMONSTRATION ONLY / NO MODEL RUN</span>', unsafe_allow_html=True)
-                st.subheader("Demo walkthrough")
+        with result_area:
+            if result:
+                if result["mode"] == "demo":
+                    st.markdown('<span class="badge">DEMONSTRATION ONLY / NO MODEL RUN</span>', unsafe_allow_html=True)
+                    st.subheader("Demo walkthrough")
+                else:
+                    st.markdown('<span class="badge">TENSORFLOW / CPU INFERENCE</span>', unsafe_allow_html=True)
+                    st.subheader("Defect detected" if result["prediction"] == "defect" else "No defect detected")
+                st.write(result["explanation"])
+                st.metric("Inspection index", "Not measured" if result["score"] is None else f'{result["score"]:.3f}')
+                if result["score"] is not None:
+                    st.caption("0–1 display index · 0.5 decision boundary · not a probability or confidence estimate")
+                    st.caption(f'Raw score {result["raw_score"]:.3f} / threshold {result["threshold"]:.3f}')
+                if result["manual_review"]:
+                    st.warning("Manual review recommended. " + ("A demonstration cannot determine product quality." if result["mode"] == "demo" else "The signal is close to the decision threshold."))
+                timing = "fixed fixture" if result["mode"] == "demo" else f'{result["elapsed_ms"]:.1f} ms processing'
+                st.caption(result["model_version"] + " · " + timing)
             else:
-                st.markdown('<span class="badge">TENSORFLOW / CPU INFERENCE</span>', unsafe_allow_html=True)
-                st.subheader("Defect detected" if result["prediction"] == "defect" else "No defect detected")
-            st.write(result["explanation"])
-            st.metric("Inspection index", "Not measured" if result["score"] is None else f'{result["score"]:.3f}')
-            if result["score"] is not None:
-                st.caption("0–1 display index · 0.5 decision boundary · not a probability or confidence estimate")
-                st.caption(f'Raw score {result["raw_score"]:.3f} / threshold {result["threshold"]:.3f}')
-            if result["manual_review"]:
-                st.warning("Manual review recommended. " + ("A demonstration cannot determine product quality." if result["mode"] == "demo" else "The signal is close to the decision threshold."))
-            timing = "fixed fixture" if result["mode"] == "demo" else f'{result["elapsed_ms"]:.1f} ms processing'
-            st.caption(result["model_version"] + " · " + timing)
-        else:
-            st.markdown('<div class="empty-result"><div class="target">⌖</div><h3>A closer look starts here.</h3><p>Upload a product image or try the sample to explore the result and review guidance.</p></div>', unsafe_allow_html=True)
-            st.caption("IMAGE → INSPECTION → REVIEW")
+                st.markdown('<div class="empty-result"><div class="target">⌖</div><h3>A closer look starts here.</h3><p>Upload a product image or try the sample to explore the result and review guidance.</p></div>', unsafe_allow_html=True)
+                st.caption("IMAGE → INSPECTION → REVIEW")
     if image is not None and result and (result.get("fixture") or result.get("annotation")):
-        with st.container(border=True):
+        with st.container(border=True, key="inspection-comparison"):
             st.subheader("Illustrated localization" if result["mode"] == "demo" else "Suspicious regions")
             st.caption("Fixed overlay — not model output" if result["mode"] == "demo" else "Grad-CAM highlights model evidence; the overlay is not a segmentation mask.")
-            original, overlay = st.columns(2)
+            original, overlay = st.columns(2, gap="medium")
             with original:
                 st.image(image, caption="Original", use_container_width=True)
             with overlay:
@@ -194,7 +205,8 @@ with history_tab:
 with model_tab:
     st.markdown('<div class="eyebrow">BEHIND THE INSPECTION</div>', unsafe_allow_html=True)
     st.header("Transparent by design.")
-    approach, provenance, evaluation = st.columns(3, gap="large")
+    with st.container(key="model-grid"):
+        approach, provenance, evaluation = st.columns(3, gap="medium", border=True)
     with approach:
         st.subheader("Small model. Spatial signal.")
         st.write("The workflow trains a small classifier head on frozen MobileNetV2 features. Validation selects feature layers, head size, dropout, learning rate, and decision thresholds. The official test set stays locked until the model is selected.")
@@ -215,7 +227,7 @@ with model_tab:
                           (("accuracy", "Accuracy"), ("precision", "Defect precision"),
                            ("recall", "Defect recall"), ("f1", "Defect F1"))], hide_index=True)
             st.caption("1,004 official test images · published model v1 · training on Colab free CPU")
-        st.link_button("Read the model card", REPO + "/blob/feat/surfacecheck/MODEL_CARD.md")
+        st.link_button("Read the model card", REPO + "/blob/main/MODEL_CARD.md")
     st.warning("On the held-out test set, model v1 missed 21 defects and raised 72 false alarms. Defect precision was 55.28%. Grad-CAM is coarse evidence, not a defect boundary.")
     st.divider()
     st.subheader("Before relying on a result")
