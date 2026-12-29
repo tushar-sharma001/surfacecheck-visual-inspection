@@ -1,4 +1,4 @@
-"""Measure model startup and CPU inference in a fresh Codespaces process."""
+"""Measure model startup and CPU inference in a fresh Python process."""
 import argparse
 import json
 from pathlib import Path
@@ -40,7 +40,7 @@ def main():
               "peak_rss_mib": peak, "runs": 12,
               "rss_budget_mib": args.max_rss_mib, "latency_budget_ms": args.max_p95_ms,
               "within_budget": bool(peak <= args.max_rss_mib and p95 <= args.max_p95_ms),
-              "environment": "Codespaces CPU; does not establish hosted performance"}
+              "environment": "CPU benchmark; does not establish hosted performance"}
     (args.artifacts / "benchmark.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
     if not report["within_budget"]:
